@@ -72,7 +72,3 @@ Pour exporter un nouveau modèle vers le viewer SDL3, exécuter `export_decision
 | `python/evaluate_decision.py` | Évaluation par lots et en parallèle sur plusieurs processus. |
 | `python/train_decision.py` | Boucle d'entraînement Double DQN + distillation + validation parallèle. |
 | `python/plot.py` | Génération de `curves.png` et suivi temps réel (`--watch`). |
-
-## Tests
-
-Les tests du monde se lancent avec `python -B -m unittest discover -s tests -p test_food.py` dans l’environnement installé ci-dessus. La suite historique `tests/test_decision.py` a des imports et des dépendances vers d’anciens essais qui restent à adapter à cette version.
