@@ -18,7 +18,7 @@ Prérequis : Python 3.12 (x64), CMake 3.25+ et Visual Studio 2022 (C++20).
 
 ```powershell
 py -3.12 -m venv .venv
-& .\.venv\Scripts\python.exe -m pip install -r pythonequirements.txt
+& .\.venv\Scripts\python.exe -m pip install -r python/requirements.txt
 
 $venvPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DHOMINIS_BUILD_PYTHON=ON "-DPython3_EXECUTABLE=$venvPython"
