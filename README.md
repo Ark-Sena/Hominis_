@@ -1,74 +1,92 @@
-# Hominis — Survie par apprentissage par renforcement (DQN)
+# Hominis — Survie par apprentissage par renforcement
 
-Simulation d'un agent sur une grille 64 × 64 devant gérer deux besoins vitaux (faim et soif) avec deux sources de nourriture et deux sources d'eau. Chaque besoin augmente de 1 par pas et entraîne la mort à 200 ; consommer une ressource remet le besoin associé à zéro et la ressource réapparaît ailleurs après 50 pas.
+Hominis est un projet **Learning Worlds** de Deep Learning. Un agent doit survivre sur une grille de 64 × 64 cases en gérant sa faim et sa soif. Le monde contient deux ressources de chaque type. Chaque besoin augmente de 1 par pas et l’agent meurt si l’un des besoins atteint 200. Consommer remet le besoin correspondant à zéro et la ressource réapparaît après 50 pas.
 
-L'architecture repose sur deux petits réseaux de neurones :
-- **Navigateur figé (`4 → 32 → 32 → 4`)** : pré-entraîné par curriculum, il renvoie la direction à suivre vers une cible donnée.
-- **Décideur (`20 → 32 → 32 → 5` en vision globale, `24 → 32 → 32 → 9` en vision limitée)** : choisit à chaque pas entre attendre, viser l'une des quatre ressources visibles ou effectuer un pas d'exploration (haut, bas, gauche, droite). Ses scores sont moyennés sur les 8 symétries du problème (permutations N1↔N2, E1↔E2 et faim↔soif) et stabilisés par une hystérésis de `0.02`.
+L’agent combine deux réseaux de neurones.
 
-## Principaux résultats (100 000 seeds de test)
+- **Navigateur figé (`4 → 32 → 32 → 4`)**. Entraîné par curriculum, il choisit la direction vers la cible que lui indique le décideur.
+- **Décideur (`20 → 32 → 32 → 5` en vision globale, `24 → 32 → 32 → 9` en vision limitée)**. Il choisit à chaque pas d’attendre, de viser une ressource disponible ou, en vision limitée, de se déplacer dans l’une des quatre directions cardinales. Les scores sont moyennés sur huit symétries et le changement de cible suit une hystérésis de `0.02`.
 
-- **Vision globale (horizon 10 000 pas)** : **94,33 %** de survie (`models/decision-symetrie-reference.txt`).
-- **Vision limitée, rayon 62 (horizon 5 000 pas)** : **93,71 %** de survie (`models/decision-recherche-reference.txt`).
-- **Vision limitée, rayon 60 (horizon 5 000 pas)** : **89,30 %** de survie (`models/decision-recherche-rayon60.txt`).
+## Compiler et lancer sous Windows
 
-## Installation et compilation
-
-Prérequis : Python 3.12 (x64), CMake 3.25+ et Visual Studio 2022 (C++20).
+Prérequis Windows x64, Python 3.12, CMake 3.25 ou supérieur, et Visual Studio 2022 avec la charge de travail **Développement Desktop en C++**. Exécuter les commandes depuis la racine du dépôt dans PowerShell.
 
 ```powershell
 py -3.12 -m venv .venv
-& .\.venv\Scripts\python.exe -m pip install -r python/requirements.txt
+$hominisPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
+& $hominisPython -m pip install -r python/requirements.txt
 
-$venvPython = (Resolve-Path .\.venv\Scripts\python.exe).Path
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DHOMINIS_BUILD_PYTHON=ON "-DPython3_EXECUTABLE=$venvPython"
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DHOMINIS_BUILD_PYTHON=ON "-DPython3_EXECUTABLE=$hominisPython"
 cmake --build build --config Release --parallel 8
+& .\build\Release\Hominis.exe
 ```
 
-La compilation génère le module Python `hominis_navigation` dans `python/` ainsi que le viewer graphique `build/Release/Hominis.exe` (SDL3 + ImGui), en copiant automatiquement le dossier `models/`.
+CMake compile le moteur C++20, génère le module Python `hominis_navigation` et copie les poids à côté de l’exécutable. Le visualiseur SDL3 / ImGui permet de choisir un modèle et une graine, de mettre la simulation en pause et d’avancer pas à pas. Pour essayer les derniers poids, sélectionner **Double DQN - rayon 60**.
 
-## Modèles fournis
+## Modèles et résultats
 
-Le visualiseur propose **Double DQN - rayon 60** et charge `models/decision-recherche-rayon60-double-dqn.txt`. Les références globale, rayon 62 et rayon 60 restent disponibles dans le menu.
+La survie correspond à la proportion d’épisodes qui atteignent l’horizon indiqué.
 
-- `models/checkpoints/navigation-reference.pt` contient les poids PyTorch du navigateur figé utilisés par les tests de navigation.
-- `models/checkpoints/decision-recherche-rayon62.pt` contient le décideur de référence en vision limitée. Il peut servir de départ pour reproduire une reprise au rayon 60.
-- `models/checkpoints/decision-recherche-rayon60-double-dqn.pt` contient les poids PyTorch du modèle Double DQN au rayon 60.
+| Modèle dans le visualiseur | Horizon (pas) | Survie | Évaluation |
+| --- | ---: | ---: | --- |
+| [Référence globale](models/decision-symetrie-reference.txt) | 10 000 | 94,33 % | 100 000 graines de test |
+| [Référence rayon 62](models/decision-recherche-reference.txt) | 5 000 | 93,71 % | 100 000 graines de test |
+| [Essai rayon 60](models/decision-recherche-rayon60.txt) | 5 000 | 89,30 % | 100 000 graines de test |
+| [Double DQN - rayon 60](models/decision-recherche-rayon60-double-dqn.txt) | 5 000 | 94,6 % | 500 graines de validation |
+| Double DQN - rayon 60 | 5 000 | 93,5 % | 1 000 graines de test, avec la commande ci-dessous |
 
-## Entraînement, suivi et évaluation
+Les checkpoints PyTorch fournis sont le [navigateur figé](models/checkpoints/navigation-reference.pt), le [décideur de référence au rayon 62](models/checkpoints/decision-recherche-rayon62.pt) et le [Double DQN au rayon 60](models/checkpoints/decision-recherche-rayon60-double-dqn.pt).
 
-Lancer un entraînement Double DQN (n-step 5, reward shaping, distillation et validation parallèle) :
+## Évaluer le Double DQN
+
+La commande évalue les 1 000 graines à partir de `3 000 000` et enregistre le résumé et le détail des épisodes dans un fichier JSON.
 
 ```powershell
-& .\.venv\Scripts\python.exe -B python/train_decision.py --init-from models\checkpoints\decision-recherche-rayon62.pt --vision-radius 60 --steps 100000 --max-steps 5000 --output runs\mon-essai-rayon60
+& .\.venv\Scripts\python.exe -B python/evaluate_decision.py --checkpoint models/checkpoints/decision-recherche-rayon60-double-dqn.pt --output runs/eval-rayon60.json
 ```
 
-Suivre les courbes de loss et de survie en direct dans un second terminal :
+## Reprendre l’entraînement
+
+Cette commande part du décideur de référence au rayon 62 et l’entraîne au rayon 60 avec Double DQN, des retours sur cinq pas, du *reward shaping* et de la distillation. Le dossier de sortie doit être nouveau.
 
 ```powershell
-& .\.venv\Scripts\python.exe -B python\plot.py runs\mon-essai-rayon60 --watch
+& .\.venv\Scripts\python.exe -B python/train_decision.py --init-from models/checkpoints/decision-recherche-rayon62.pt --vision-radius 60 --steps 100000 --max-steps 5000 --output runs/mon-essai-rayon60
 ```
 
-Évaluer un checkpoint sans apprentissage (1 000 seeds à partir de 3 000 000 par défaut) :
+Le dossier contient `model.pt`, retenu selon la validation, `latest.pt`, les poids finaux, et `curves.png`. Pour suivre les courbes pendant l’entraînement, ouvrir un second terminal à la racine du dépôt.
 
 ```powershell
-& .\.venv\Scripts\python.exe -B python\evaluate_decision.py --checkpoint models\checkpoints\decision-recherche-rayon60-double-dqn.pt --output runs\eval-rayon60.json
+& .\.venv\Scripts\python.exe -B python/plot.py runs/mon-essai-rayon60 --watch
 ```
 
-Pour exporter un nouveau modèle vers le viewer SDL3, exécuter `export_decision()` puis relancer `cmake --build build --config Release --parallel 8`.
+### Essayer une reprise dans le visualiseur
+
+Le visualiseur charge ses modèles au démarrage. Cet export remplace les poids de l’entrée **Double DQN - rayon 60** dans le dossier du build. Relancer ensuite `Hominis.exe`.
+
+```powershell
+@'
+from pathlib import Path
+import sys
+
+sys.path.insert(0, "python")
+from model import export_decision, load_decision
+
+checkpoint = Path("runs/mon-essai-rayon60/model.pt")
+model, _ = load_decision(checkpoint, "cpu")
+export_decision(Path("build/Release/models/decision-recherche-rayon60-double-dqn.txt"), model)
+'@ | & .\.venv\Scripts\python.exe -B -
+```
 
 ## Structure du code
 
 | Fichier | Rôle |
 | --- | --- |
-| `src/world.hpp` / `world.cpp` | Grille 64 × 64, ressources, besoins, réapparitions et déplacements. |
-| `src/frozen_navigation.hpp` / `frozen_navigation.cpp` | Inférence C++ des deux réseaux exportés (`V2`, `V3`, `V5`). |
+| `src/world.hpp` / `src/world.cpp` | Grille, ressources, besoins, réapparitions et déplacements. |
+| `src/frozen_navigation.hpp` / `src/frozen_navigation.cpp` | Inférence C++ du navigateur et du décideur. |
 | `src/bindings.cpp` | Interface C++ / Python via `pybind11`. |
-| `src/main.cpp` | Viewer interactif SDL3 + ImGui (choix du modèle, seed, pause, pas à pas). |
-| `python/decision_config.py` | Constantes, structure des observations, hyperparamètres et arguments CLI. |
-| `python/environment.py` | Environnement RL (`DecisionEnv`), observations masquées et reward shaping. |
-| `python/model.py` | `DecisionNetwork` (8 symétries), `QNetwork`, checkpoints et export texte. |
-| `python/replay.py` | Mémoire circulaire rééquilibrée et loss Double DQN (n-step). |
-| `python/evaluate_decision.py` | Évaluation par lots et en parallèle sur plusieurs processus. |
-| `python/train_decision.py` | Boucle d'entraînement Double DQN + distillation + validation parallèle. |
-| `python/plot.py` | Génération de `curves.png` et suivi temps réel (`--watch`). |
+| `src/main.cpp` | Visualiseur interactif SDL3 / ImGui. |
+| `python/decision_config.py` / `python/environment.py` | Configuration, observations, actions et récompenses. |
+| `python/model.py` / `python/replay.py` | Réseaux, checkpoints, export et mémoire d’expérience. |
+| `python/train_decision.py` | Entraînement Double DQN, distillation et validation parallèle. |
+| `python/evaluate_decision.py` | Évaluation des politiques et des stratégies de référence. |
+| `python/plot.py` | Génération et suivi des courbes. |
