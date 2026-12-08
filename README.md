@@ -40,7 +40,7 @@ Le visualiseur propose **Double DQN - rayon 60** et charge `models/decision-rech
 Lancer un entraînement Double DQN (n-step 5, reward shaping, distillation et validation parallèle) :
 
 ```powershell
-& .\.venv\Scripts\python.exe -B python	rain_decision.py --init-from models\checkpoints\decision-recherche-rayon62.pt --vision-radius 60 --steps 100000 --max-steps 5000 --output runs\mon-essai-rayon60
+& .\.venv\Scripts\python.exe -B python/train_decision.py --init-from models\checkpoints\decision-recherche-rayon62.pt --vision-radius 60 --steps 100000 --max-steps 5000 --output runs\mon-essai-rayon60
 ```
 
 Suivre les courbes de loss et de survie en direct dans un second terminal :
